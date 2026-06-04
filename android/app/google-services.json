@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "368658613630",
+    "project_id": "wasteless-91d64",
+    "storage_bucket": "wasteless-91d64.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:368658613630:android:e2ef489b20059024ad1f2f",
+        "android_client_info": {
+          "package_name": "com.example.wasteless"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAeEBAtNBxMHomHyoLTXKKXLcnt2iwWVhY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

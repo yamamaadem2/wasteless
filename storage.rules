@@ -1,0 +1,58 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isImageUpload() {
+      return request.resource != null
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Nested path: organization_logos/businesses/{userId}/logo.jpg
+    match /organization_logos/businesses/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(userId) && isImageUpload();
+    }
+
+    match /organization_logos/charities/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(userId) && isImageUpload();
+    }
+
+    // Legacy flat path: organization_logos/businesses/{userId}.jpg
+    match /organization_logos/businesses/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && fileName.matches('^' + request.auth.uid + '\\.[^/]+$')
+        && isImageUpload();
+    }
+
+    match /organization_logos/charities/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && fileName.matches('^' + request.auth.uid + '\\.[^/]+$')
+        && isImageUpload();
+    }
+
+    match /surplus_items/{businessId}/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && request.auth.uid == businessId
+        && isImageUpload();
+    }
+
+    match /business_catalog/{businessId}/{fileName} {
+      allow read: if true;
+      allow write: if isSignedIn()
+        && request.auth.uid == businessId
+        && isImageUpload();
+    }
+  }
+}

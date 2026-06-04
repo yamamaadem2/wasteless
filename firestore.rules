@@ -1,0 +1,398 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function to check if user is a business
+    function isBusiness() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/businesses/$(request.auth.uid));
+    }
+    
+    // Helper function to check if user is a charity
+    function isCharity() {
+      return isAuthenticated() && (
+        exists(/databases/$(database)/documents/charities/$(request.auth.uid)) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'charity'
+        )
+      );
+    }
+
+    // Helper function to check if user is a customer
+    function isCustomer() {
+      return isAuthenticated() && (
+        exists(/databases/$(database)/documents/customers/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/users/$(request.auth.uid))
+      );
+    }
+
+    function donationBizId(d) {
+      return d.get('businessId', d.get('business_id', null));
+    }
+
+    function donationCharityId(d) {
+      return d.get('charityId', d.get('charity_id', null));
+    }
+
+    // Donation.businessId may be a string uid or a ref to businesses/{uid}.
+    function donationBusinessMatchesBizField(donationData, bizId) {
+      let bid = donationBizId(donationData);
+      return bid == bizId ||
+        bid == /databases/$(database)/documents/businesses/$(bizId);
+    }
+
+    function donationCharityMatchesUid(donationData, uid) {
+      let cid = donationCharityId(donationData);
+      return cid == uid ||
+        cid == /databases/$(database)/documents/charities/$(uid);
+    }
+
+    // True when merged donation doc still refers to the same business (string or ref).
+    function donationBusinessUnchangedOnUpdate() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let b0 = donationBizId(before);
+      let b1 = donationBizId(after);
+      return b1 == b0 ||
+        donationBusinessMatchesBizField(before, b1) ||
+        donationBusinessMatchesBizField(after, b0);
+    }
+
+    // True when merged donation doc still refers to the same charity (string or ref).
+    function donationCharityUnchangedOnUpdate() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let c0 = donationCharityId(before);
+      let c1 = donationCharityId(after);
+      return c1 == c0 ||
+        donationCharityMatchesUid(before, c1) ||
+        donationCharityMatchesUid(after, c0);
+    }
+
+    // Align with lib/providers/business_provider.dart legacy businessId map.
+    function catalogBusinessIdMatchesAuth(businessId) {
+      return businessId == request.auth.uid ||
+        (businessId == 'crumb_bakery_001' &&
+          request.auth.uid == '6U1ObXRBzkVN7QdotPFtzFr6t3s2') ||
+        (businessId == 'donut_factory_001' &&
+          request.auth.uid == '0b0tEOKHiLflyEXk1eLFgpPwj2q1');
+    }
+    
+    // Customers collection
+    match /customers/{customerId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == customerId;
+    }
+    
+    // Users collection (for backward compatibility)
+    match /users/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Businesses collection
+    match /businesses/{businessId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && request.auth.uid == businessId;
+    }
+    
+    // Charities collection
+    match /charities/{charityId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && request.auth.uid == charityId;
+    }
+    
+    // Business menu/catalog templates (not live listings)
+    match /business_catalog_items/{catalogId} {
+      allow create: if isBusiness() &&
+        request.resource.data.businessId == request.auth.uid;
+
+      allow get: if isAuthenticated() &&
+        catalogBusinessIdMatchesAuth(resource.data.businessId);
+
+      allow list: if isAuthenticated();
+
+      allow update: if isBusiness() &&
+        catalogBusinessIdMatchesAuth(resource.data.businessId) &&
+        catalogBusinessIdMatchesAuth(request.resource.data.businessId);
+
+      // request.resource is not set on delete — only check the existing document.
+      allow delete: if isBusiness() &&
+        catalogBusinessIdMatchesAuth(resource.data.businessId);
+    }
+
+    // Surplus Items collection
+    match /surplus_items/{itemId} {
+      // Businesses can create their own surplus items
+      allow create: if isBusiness() && 
+                      request.resource.data.businessId == request.auth.uid;
+      
+      // Per-document read: business owns it OR it's available for customers
+      allow get: if isAuthenticated() && (
+        // Business can read their own items
+        (resource.data.businessId == request.auth.uid) ||
+        // Customers can read available items for sale
+        (resource.data.status == 'available' && 
+         resource.data.listingType == 'sale' &&
+         resource.data.quantityAvailable > 0 &&
+         (resource.data.reservedForApp == true || resource.data.reservedForApp == null))
+      );
+      
+      // Collection queries (list) - allow all authenticated users to query
+      // Firestore will filter results based on the 'get' rule above
+      allow list: if isAuthenticated();
+      
+      // Businesses can update their own surplus items
+      allow update: if (isBusiness() && 
+                      resource.data.businessId == request.auth.uid &&
+                      request.resource.data.businessId == request.auth.uid) ||
+                    // Customers can decrement quantityAvailable when reserving
+                    (isCustomer() &&
+                      resource.data.status == 'available' &&
+                      resource.data.listingType == 'sale');
+      
+      // Businesses can delete their own surplus items
+      allow delete: if isBusiness() && 
+                      resource.data.businessId == request.auth.uid;
+    }
+    
+    // Donations collection
+    // Flow: available → (charity) pending → (business) accepted | rejected →
+    //       (business) ready_for_pickup → (charity) completed
+    // Legacy: available → reserved_for_charity → completed (older app data)
+    match /donations/{donationId} {
+      // Per-document read - allow if authenticated
+      allow get: if isAuthenticated();
+      
+      // Collection queries - allow all authenticated users to query
+      // Firestore filters results based on the query (businessId, charityId, etc)
+      allow list: if isAuthenticated();
+
+      allow create: if isBusiness() &&
+        request.resource.data.businessId == request.auth.uid;
+
+      // Charity updates
+      allow update: if isCharity() && (
+        // Request pickup
+        (
+          resource.data.status == 'available' &&
+          request.resource.data.status == 'pending' &&
+          request.resource.data.charityId == request.auth.uid &&
+          donationBusinessUnchangedOnUpdate()
+        ) ||
+        // Confirm pickup after business marked ready
+        (
+          resource.data.charityId == request.auth.uid &&
+          resource.data.status == 'ready_for_pickup' &&
+          request.resource.data.status == 'completed' &&
+          request.resource.data.charityId == request.auth.uid &&
+          donationBusinessUnchangedOnUpdate()
+        ) ||
+        // Legacy: instant reserve (older clients)
+        (
+          resource.data.status == 'available' &&
+          request.resource.data.status == 'reserved_for_charity' &&
+          request.resource.data.charityId == request.auth.uid &&
+          donationBusinessUnchangedOnUpdate()
+        ) ||
+        // Legacy: complete from reserved_for_charity
+        (
+          resource.data.charityId == request.auth.uid &&
+          resource.data.status == 'reserved_for_charity' &&
+          request.resource.data.status == 'completed' &&
+          request.resource.data.charityId == request.auth.uid
+        )
+      );
+
+      // Business updates (pickup workflow only — keeps charityId / businessId stable)
+      allow update: if isBusiness() &&
+        donationBusinessMatchesBizField(resource.data, request.auth.uid) &&
+        donationBusinessMatchesBizField(request.resource.data, request.auth.uid) &&
+        (
+          (
+            resource.data.status == 'pending' &&
+            donationCharityUnchangedOnUpdate() &&
+            (request.resource.data.status == 'accepted' ||
+             request.resource.data.status == 'rejected')
+          ) ||
+          // Charity linked but status never flipped to pending (partial write)
+          (
+            resource.data.status == 'available' &&
+            resource.data.charityId != null &&
+            donationCharityUnchangedOnUpdate() &&
+            (request.resource.data.status == 'accepted' ||
+             request.resource.data.status == 'rejected')
+          ) ||
+          (
+            (resource.data.status == 'accepted' ||
+             resource.data.status == 'reserved_for_charity') &&
+            donationCharityUnchangedOnUpdate() &&
+            request.resource.data.status == 'ready_for_pickup'
+          ) ||
+          (
+            request.resource.data.status == 'cancelled' &&
+            request.resource.data.cancellationReason == 'item_expired' &&
+            donationBusinessUnchangedOnUpdate() &&
+            donationCharityUnchangedOnUpdate()
+          )
+        );
+    }
+
+    // donation_requests/{donationId} — audit row: which charity requested pickup on a listing.
+    // NOTE: Do not use resource.data in the same rule as list — for collection queries/list,
+    // resource is not set and the rule denies. Use separate get vs list.
+    match /donation_requests/{requestId} {
+      // Allow GET if authenticated AND either document doesn't exist OR user owns it
+      allow get: if isAuthenticated() && (
+        !exists(/databases/$(database)/documents/donation_requests/$(requestId)) ||
+        donationBusinessMatchesBizField(resource.data, request.auth.uid) ||
+        donationCharityMatchesUid(resource.data, request.auth.uid)
+      );
+      // Safe with strict get above: unfiltered queries still fail if any row would fail get.
+      allow list: if isAuthenticated();
+
+      allow create: if isCharity() &&
+        request.resource.data.donationId == requestId &&
+        request.resource.data.charityId == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        exists(/databases/$(database)/documents/donations/$(requestId)) &&
+        donationBusinessMatchesBizField(
+          get(/databases/$(database)/documents/donations/$(requestId)).data,
+          request.resource.data.businessId
+        ) &&
+        (
+          get(/databases/$(database)/documents/donations/$(requestId)).data.get('status', '') == 'available' ||
+          donationCharityMatchesUid(
+            get(/databases/$(database)/documents/donations/$(requestId)).data,
+            request.auth.uid
+          )
+        );
+
+      // set(merge) on an existing row is an update, not create — allow same charity
+      // to refresh timestamps / denormalized fields while still pending (retries, offline sync).
+      allow update: if isCharity() &&
+        request.resource.data.donationId == requestId &&
+        (!resource.data.keys().hasAny(['donationId']) || resource.data.donationId == requestId) &&
+        donationCharityMatchesUid(resource.data, request.auth.uid) &&
+        request.resource.data.charityId == request.auth.uid &&
+        resource.data.status == 'pending' &&
+        request.resource.data.status == 'pending' &&
+        donationBusinessMatchesBizField(resource.data, request.resource.data.businessId);
+
+      allow update: if isBusiness() &&
+        donationBusinessMatchesBizField(resource.data, request.auth.uid) &&
+        request.resource.data.businessId == resource.data.businessId &&
+        request.resource.data.charityId == resource.data.charityId &&
+        request.resource.data.donationId == resource.data.donationId &&
+        (
+          (
+            resource.data.status == 'pending' &&
+            (request.resource.data.status == 'accepted' ||
+             request.resource.data.status == 'rejected')
+          ) ||
+          (
+            resource.data.status == 'accepted' &&
+            request.resource.data.status == 'ready_for_pickup'
+          )
+        );
+
+      allow update: if isCharity() &&
+        donationCharityMatchesUid(resource.data, request.auth.uid) &&
+        donationBusinessMatchesBizField(resource.data, request.resource.data.businessId) &&
+        request.resource.data.charityId == resource.data.charityId &&
+        request.resource.data.donationId == resource.data.donationId &&
+        resource.data.status == 'ready_for_pickup' &&
+        request.resource.data.status == 'completed';
+
+      allow update: if isBusiness() &&
+        donationBusinessMatchesBizField(resource.data, request.auth.uid) &&
+        request.resource.data.status == 'cancelled' &&
+        request.resource.data.cancellationReason == 'item_expired' &&
+        request.resource.data.donationId == resource.data.donationId;
+    }
+
+    // Orders collection
+    match /orders/{orderId} {
+      // Customers can create orders for themselves
+      allow create: if isCustomer() &&
+                      request.resource.data.customerId == request.auth.uid;
+
+      // Per-document read: own customer orders or orders for your business (string or ref businessId).
+      allow get: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        donationBusinessMatchesBizField(resource.data, request.auth.uid)
+      );
+      // Same pattern as donation_requests: list must not use resource in the list rule.
+      allow list: if isAuthenticated();
+
+      // Update when this order belongs to your business (uid matches businessId field)
+      allow update: if isAuthenticated() &&
+        donationBusinessMatchesBizField(resource.data, request.auth.uid);
+
+      // Customers can cancel their own pending orders
+      allow update: if isCustomer() &&
+                      resource.data.customerId == request.auth.uid &&
+                      resource.data.status == 'pending' &&
+                      request.resource.data.status == 'cancelled';
+    }
+    
+    // sales_logs collection - ML training data
+    match /sales_logs/{logId} {
+      // Readable by the business owner or admin
+      allow read: if isAuthenticated() && (
+        resource.data.businessId == request.auth.uid
+      );
+      
+      // Not writable by clients - only Cloud Functions can write
+      allow write: if false;
+    }
+    
+    // special_days collection - holidays and special events
+    match /special_days/{dayId} {
+      // Any authenticated user can read
+      allow read: if isAuthenticated();
+      
+      // Only admin can write (you can add admin check here if needed)
+      allow write: if false;
+    }
+
+    // Vertex-backed quantity predictions (written by Cloud Functions only)
+    match /ml_predictions/{businessId}/items/{itemId} {
+      allow read: if isAuthenticated() &&
+        catalogBusinessIdMatchesAuth(businessId);
+
+      // Businesses may delete stale rows when a menu item is removed (Cloud Functions still write).
+      allow delete: if isBusiness() &&
+        catalogBusinessIdMatchesAuth(businessId);
+
+      allow create, update: if false;
+    }
+
+    // ML accuracy metrics (written by ml_model/evaluate_predictions.py or predict_to_firestore.py)
+    match /ml_model_metrics/{docId} {
+      allow read: if isAuthenticated() && (
+        docId == 'global' ||
+        (isBusiness() && catalogBusinessIdMatchesAuth(docId))
+      );
+      allow write: if false;
+    }
+
+    match /ml_retraining_jobs/{businessId} {
+      allow read, write: if false;
+    }
+
+    match /app_notifications/{notificationId} {
+      allow read: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == resource.data.userId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+    }
+    
+  }
+}

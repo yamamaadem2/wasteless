@@ -1,0 +1,7 @@
+firebase-admin
+pandas
+numpy
+xgboost
+scikit-learn
+python-dotenv
+kaggle

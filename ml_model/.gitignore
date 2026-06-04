@@ -1,0 +1,9 @@
+.env
+serviceAccountKey.json
+__pycache__/
+*.pyc
+data/*.csv
+!data/.gitkeep
+data/.kaggle_staging/
+models/*
+!models/.gitkeep

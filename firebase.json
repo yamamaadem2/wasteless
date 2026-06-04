@@ -1,0 +1,55 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs20",
+    "predeploy": [
+      "bash scripts/sync_ml_for_cloud.sh"
+    ]
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "wasteless-91d64",
+          "appId": "1:368658613630:android:e2ef489b20059024ad1f2f",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "wasteless-91d64",
+          "appId": "1:368658613630:ios:817489471bcf544ead1f2f",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "macos": {
+        "default": {
+          "projectId": "wasteless-91d64",
+          "appId": "1:368658613630:ios:817489471bcf544ead1f2f",
+          "uploadDebugSymbols": false,
+          "fileOutput": "macos/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "wasteless-91d64",
+          "configurations": {
+            "android": "1:368658613630:android:e2ef489b20059024ad1f2f",
+            "ios": "1:368658613630:ios:817489471bcf544ead1f2f",
+            "macos": "1:368658613630:ios:817489471bcf544ead1f2f",
+            "web": "1:368658613630:web:46f0789c02f3a2ddad1f2f",
+            "windows": "1:368658613630:web:82e8ca5fdc331434ad1f2f"
+          }
+        }
+      }
+    }
+  }
+}

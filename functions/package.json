@@ -1,0 +1,23 @@
+{
+  "name": "functions",
+  "description": "Cloud Functions for WasteWise / Wasteless ML pipeline",
+  "scripts": {
+    "serve": "firebase emulators:start --only functions",
+    "shell": "firebase functions:shell",
+    "start": "npm run shell",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log",
+    "seed-special-days": "node seedSpecialDays.js"
+  },
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "@wlearn/xgboost": "^0.1.1",
+    "dotenv": "^16.4.5",
+    "firebase-admin": "^11.11.1",
+    "firebase-functions": "^4.9.0"
+  },
+  "private": true
+}

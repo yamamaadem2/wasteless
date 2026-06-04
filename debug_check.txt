@@ -1,0 +1,14 @@
+To verify your business setup, check in Firebase Console:
+
+1. Go to: https://console.firebase.google.com/project/wasteless-91d64/firestore/data
+
+2. Click on "businesses" collection
+
+3. Find a document with ID matching your logged-in business user's UID
+
+4. If the document doesn't exist, the isBusiness() check fails!
+
+To get your current user UID, add this debug code to your app temporarily:
+print('Current User UID: ${FirebaseAuth.instance.currentUser?.uid}');
+
+Then check if businesses/{that-uid} exists in Firestore.

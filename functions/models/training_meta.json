@@ -1,0 +1,26 @@
+{
+  "modelVersion": "xgboost-v1",
+  "target": "natural_demand",
+  "featureColumns": [
+    "day_of_week",
+    "month",
+    "is_special_day",
+    "is_ramadan",
+    "is_weekend",
+    "truly_wasted",
+    "produced_quantity",
+    "discount_pct",
+    "lag_1",
+    "lag_7",
+    "rolling_mean_7"
+  ],
+  "trainedAt": "2026-06-03T22:54:35.356189+00:00",
+  "trainRows": 1232,
+  "testRows": 105,
+  "seriesCount": 16,
+  "holdoutMae": 0.8509,
+  "holdoutRmse": 1.5085,
+  "holdoutAccuracyPct": 98.1,
+  "dataPath": "/Users/yamamaadem/StudioProjects/wasteless/ml_model/data/combined_training_data.csv",
+  "metricsUpdatedAt": "2026-06-03T22:55:39.547423+00:00"
+}

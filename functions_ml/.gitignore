@@ -1,0 +1,7 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+ml_features.py
+predict_core.py
+models/*.json

@@ -1,0 +1,1228 @@
+' =============================================================================
+' Wasteless — PlantUML diagrams for graduation report
+' Render: https://www.plantuml.com/plantuml  |  VS Code "PlantUML" extension
+' Export PNG/SVG and insert as Figures 0–16 in Word
+' =============================================================================
+
+' -----------------------------------------------------------------------------
+' Figure 0: Use Case Diagram — System overview (all actors)
+' -----------------------------------------------------------------------------
+@startuml Figure00_UseCase_SystemOverview
+' Classic UML use case diagram — orthogonal (straight) lines only
+left to right direction
+skinparam linetype ortho
+skinparam style strictuml
+skinparam shadowing false
+skinparam handwritten false
+skinparam roundcorner 0
+skinparam nodesep 40
+skinparam ranksep 35
+skinparam actorStyle stickman
+skinparam usecase {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam actor {
+  BorderColor black
+}
+
+' Primary actors (left) — each aligned to one column
+actor "Business Owner" as BO
+actor "Customer" as C
+actor "Charity" as CH
+
+BO -[hidden]down- C
+C -[hidden]down- CH
+
+' Secondary actors (right) — aligned to backend column
+actor "Cloud Functions" as SYS <<system>>
+actor "ML Engineer" as DEV <<system>>
+
+SYS -[hidden]down- DEV
+
+rectangle "Wasteless System" as SYSTEM {
+
+  ' Top row — shared
+  (Register / Login) as UC_AUTH
+  (Update Profile) as UC_PROF
+  UC_AUTH -[hidden]right- UC_PROF
+
+  ' Column 1 — business
+  (Manage Product Catalog) as UC_CAT
+  (Publish Surplus Listing) as UC_SUR
+  (Manage Customer Orders) as UC_ORD
+  (Handle Donation Requests) as UC_DON
+  (View Dashboard Analytics) as UC_DASH
+  (View AI Predictions) as UC_PRED
+  UC_AUTH -[hidden]down- UC_CAT
+  UC_CAT -[hidden]down- UC_SUR
+  UC_SUR -[hidden]down- UC_ORD
+  UC_ORD -[hidden]down- UC_DON
+  UC_DON -[hidden]down- UC_DASH
+  UC_DASH -[hidden]down- UC_PRED
+
+  ' Column 2 — customer
+  (Browse Nearby Businesses) as UC_BR
+  (View Surplus Items) as UC_VIEW
+  (Add to Cart) as UC_CART
+  (Checkout) as UC_CHK
+  (Track Orders) as UC_TRK
+  UC_CAT -[hidden]right- UC_BR
+  UC_BR -[hidden]down- UC_VIEW
+  UC_VIEW -[hidden]down- UC_CART
+  UC_CART -[hidden]down- UC_CHK
+  UC_CHK -[hidden]down- UC_TRK
+
+  ' Column 3 — charity
+  (Browse Donation Listings) as UC_DB
+  (Add to Donation Cart) as UC_DC
+  (Submit Donation Requests) as UC_DS
+  (Complete Pickup) as UC_DP
+  (View Donation History) as UC_DH
+  UC_BR -[hidden]right- UC_DB
+  UC_DB -[hidden]down- UC_DC
+  UC_DC -[hidden]down- UC_DS
+  UC_DS -[hidden]down- UC_DP
+  UC_DP -[hidden]down- UC_DH
+
+  ' Column 4 — automated / ML (vertical stack for straight <<include>>)
+  (Aggregate Daily Sales) as UC_AGG
+  (Generate ML Predictions) as UC_ML
+  (Cancel Expired Listings) as UC_EXP
+  (Send Notifications) as UC_NTF
+  (Monitor Retraining Queue) as UC_RET
+  (Train and Deploy ML Model) as UC_TRN
+  (Seed Special Days) as UC_SEED
+  UC_DB -[hidden]right- UC_AGG
+  UC_AGG -[hidden]down- UC_ML
+  UC_ML -[hidden]down- UC_EXP
+  UC_EXP -[hidden]down- UC_NTF
+  UC_NTF -[hidden]down- UC_RET
+  UC_RET -[hidden]down- UC_TRN
+  UC_TRN -[hidden]down- UC_SEED
+
+  ' <<include>> / <<extend>> — vertical within each column (orthogonal)
+  UC_SUR .> UC_CAT : <<include>>
+  UC_PRED .> UC_CAT : <<include>>
+  UC_VIEW .> UC_BR : <<extend>>
+  UC_CHK .> UC_CART : <<include>>
+  UC_DS .> UC_DC : <<include>>
+  UC_DP .> UC_DS : <<extend>>
+  UC_ML .> UC_AGG : <<include>>
+  UC_EXP .> UC_NTF : <<include>>
+  UC_RET .> UC_TRN : <<extend>>
+  UC_TRN .> UC_ML : <<include>>
+}
+
+' Actors ↔ system boundary (horizontal hidden spine)
+BO -[hidden]right- UC_CAT
+C -[hidden]right- UC_BR
+CH -[hidden]right- UC_DB
+CH -[hidden]right- SYSTEM
+SYSTEM -[hidden]right- UC_AGG
+SYSTEM -[hidden]right- SYS
+SYS -[hidden]left- UC_ML
+DEV -[hidden]left- UC_TRN
+
+' Associations — straight routes from aligned actors
+BO -- UC_AUTH
+BO -- UC_PROF
+BO -- UC_CAT
+BO -- UC_SUR
+BO -- UC_ORD
+BO -- UC_DON
+BO -- UC_DASH
+BO -- UC_PRED
+
+C -- UC_AUTH
+C -- UC_PROF
+C -- UC_BR
+C -- UC_VIEW
+C -- UC_CART
+C -- UC_CHK
+C -- UC_TRK
+
+CH -- UC_AUTH
+CH -- UC_DB
+CH -- UC_DC
+CH -- UC_DS
+CH -- UC_DP
+CH -- UC_DH
+
+SYS -- UC_AGG
+SYS -- UC_ML
+SYS -- UC_EXP
+SYS -- UC_NTF
+SYS -- UC_RET
+
+DEV -- UC_TRN
+DEV -- UC_SEED
+
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 0b: Use Case Diagram — Full app (merged actor diagrams + sub-use cases)
+' Narrative: docs/use-case-diagram.md
+' -----------------------------------------------------------------------------
+@startuml Figure00b_UseCase_FullAppCombined
+left to right direction
+skinparam linetype ortho
+skinparam style strictuml
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam actorStyle stickman
+
+actor "Business Owner" as BO
+actor "Customer" as C
+actor "Donation Organization" as CH
+actor "Cloud Functions" as SYS <<system>>
+
+BO -[hidden]down- C
+C -[hidden]down- CH
+
+rectangle "Wasteless System" {
+
+  (Register / Login) as UC_AUTH
+  (Update Profile) as UC_PROF
+
+  ' --- Business ---
+  (Manage Item Catalog) as UC_CAT
+  (Create Item Catalog) as UC_CREATE
+  (Publish Surplus Listings) as UC_SUR
+  (View Production\nRecommendations) as UC_PRED
+  (Manage Customer Orders) as UC_ORD
+  (Handle Donation Requests) as UC_DON
+  (View Dashboard Analytics) as UC_DASH
+
+  ' --- Customer ---
+  (Allow Location Access) as UC_LOC
+  (Browse Nearby Businesses) as UC_BR_C
+  (View Discounted Items) as UC_VIEW_C
+  (Update Cart) as UC_UCART
+  (View Cart) as UC_VCART
+  (Add to Cart) as UC_CART_C
+  (Select Fulfillment Method) as UC_FUL
+  (Select Payment Method) as UC_PAY
+  (Place Order) as UC_PLACE
+  (Checkout) as UC_CHK
+  (Track Order) as UC_TRK_C
+
+  ' --- Charity ---
+  (Browse Donation Listings) as UC_BR_D
+  (View Discounted Items) as UC_VIEW_D
+  (Add to Cart) as UC_CART_D
+  (Confirm Request) as UC_CONF
+  (Track Request) as UC_TRK_D
+
+  ' --- Backend ---
+  (Aggregate Daily Sales) as UC_AGG
+  (Generate ML Predictions) as UC_ML
+  (Cancel Expired Listings) as UC_EXP
+  (Send Notifications) as UC_NTF
+
+  UC_AUTH -[hidden]right- UC_PROF
+  UC_PROF -[hidden]right- UC_CAT
+  UC_CAT -[hidden]down- UC_CREATE
+  UC_CREATE -[hidden]down- UC_SUR
+  UC_SUR -[hidden]down- UC_PRED
+  UC_PRED -[hidden]down- UC_ORD
+  UC_ORD -[hidden]down- UC_DON
+  UC_DON -[hidden]down- UC_DASH
+
+  UC_CAT -[hidden]right- UC_LOC
+  UC_LOC -[hidden]down- UC_BR_C
+  UC_BR_C -[hidden]down- UC_VIEW_C
+  UC_VIEW_C -[hidden]down- UC_CART_C
+  UC_CART_C -[hidden]down- UC_CHK
+  UC_CHK -[hidden]down- UC_TRK_C
+
+  UC_BR_C -[hidden]right- UC_BR_D
+  UC_BR_D -[hidden]down- UC_VIEW_D
+  UC_VIEW_D -[hidden]down- UC_CART_D
+  UC_CART_D -[hidden]down- UC_CONF
+  UC_CONF -[hidden]down- UC_TRK_D
+
+  UC_BR_D -[hidden]right- UC_AGG
+  UC_AGG -[hidden]down- UC_ML
+  UC_ML -[hidden]down- UC_EXP
+  UC_EXP -[hidden]down- UC_NTF
+
+  UC_UCART -[hidden]right- UC_VCART
+  UC_FUL -[hidden]down- UC_PAY
+  UC_PAY -[hidden]down- UC_PLACE
+
+  UC_AUTH .> UC_CREATE : <<include>>
+  UC_CREATE .> UC_CAT : <<include>>
+  UC_SUR .> UC_CAT : <<include>>
+  UC_PRED .> UC_CAT : <<include>>
+
+  UC_BR_C .> UC_LOC : <<include>>
+  UC_BR_D .> UC_LOC : <<include>>
+  UC_VIEW_C ..> UC_BR_C : <<extend>>
+  UC_VIEW_D ..> UC_BR_D : <<extend>>
+
+  UC_CART_C .> UC_UCART : <<include>>
+  UC_CART_C .> UC_VCART : <<include>>
+  UC_CART_D .> UC_UCART : <<include>>
+  UC_CART_D .> UC_VCART : <<include>>
+
+  UC_CHK .> UC_CART_C : <<include>>
+  UC_CHK .> UC_FUL : <<include>>
+  UC_CHK .> UC_PAY : <<include>>
+  UC_CHK .> UC_PLACE : <<include>>
+
+  UC_CONF .> UC_CART_D : <<include>>
+
+  UC_ML .> UC_AGG : <<include>>
+  UC_EXP .> UC_NTF : <<include>>
+}
+
+BO -- UC_AUTH
+BO -- UC_PROF
+BO -- UC_CAT
+BO -- UC_SUR
+BO -- UC_PRED
+BO -- UC_ORD
+BO -- UC_DON
+BO -- UC_DASH
+
+C -- UC_AUTH
+C -- UC_PROF
+C -- UC_BR_C
+C -- UC_VIEW_C
+C -- UC_CART_C
+C -- UC_CHK
+C -- UC_TRK_C
+
+CH -- UC_AUTH
+CH -- UC_BR_D
+CH -- UC_VIEW_D
+CH -- UC_CART_D
+CH -- UC_CONF
+CH -- UC_TRK_D
+
+SYS -- UC_AGG
+SYS -- UC_ML
+SYS -- UC_EXP
+SYS -- UC_NTF
+
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 1: Use Case Diagram - Business Owner
+' -----------------------------------------------------------------------------
+@startuml Figure01_UseCase_BusinessOwner
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Business Owner" as BO
+
+rectangle "Wasteless — Business" {
+  usecase "Register / Login" as UC_AUTH
+  usecase "Manage Product Catalog" as UC_CAT
+  usecase "Publish Surplus Listing\n(sale or donation)" as UC_SURPLUS
+  usecase "View AI Predictions\n(per catalog item)" as UC_PRED
+  usecase "Manage Customer Orders" as UC_ORD
+  usecase "Handle Donation Requests" as UC_DON_MGT
+  usecase "View Dashboard Analytics" as UC_DASH
+  usecase "Update Business Profile" as UC_PROF
+}
+
+BO --> UC_AUTH
+BO --> UC_CAT
+BO --> UC_SURPLUS
+BO --> UC_PRED
+BO --> UC_ORD
+BO --> UC_DON_MGT
+BO --> UC_DASH
+BO --> UC_PROF
+
+UC_SURPLUS ..> UC_CAT : <<include>>\n(select catalog item)
+UC_PRED ..> UC_CAT : <<include>>
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 2: Use Case Diagram - Customer
+' -----------------------------------------------------------------------------
+@startuml Figure02_UseCase_Customer
+left to right direction
+skinparam actorStyle awesome
+
+actor "Customer" as C
+
+rectangle "Wasteless — Customer" {
+  usecase "Register / Login" as UC_AUTH
+  usecase "Allow Location Access" as UC_LOC
+  usecase "Browse Nearby Businesses" as UC_BROWSE
+  usecase "View Surplus Sale Items" as UC_VIEW
+  usecase "Add to Cart" as UC_CART
+  usecase "Checkout\n(pickup / delivery)" as UC_CHECK
+  usecase "Track Orders" as UC_TRACK
+  usecase "Update Profile" as UC_PROF
+}
+
+C --> UC_AUTH
+C --> UC_LOC
+C --> UC_BROWSE
+C --> UC_VIEW
+C --> UC_CART
+C --> UC_CHECK
+C --> UC_TRACK
+C --> UC_PROF
+
+UC_BROWSE ..> UC_LOC : <<include>>
+UC_VIEW ..> UC_BROWSE : <<extend>>
+UC_CHECK ..> UC_CART : <<include>>
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 3: Use Case Diagram - Donation Organization (Charity)
+' -----------------------------------------------------------------------------
+@startuml Figure03_UseCase_Charity
+left to right direction
+skinparam actorStyle awesome
+
+actor "Charity Organization" as CH
+
+rectangle "Wasteless — Charity" {
+  usecase "Register / Login" as UC_AUTH
+  usecase "Browse Donation Listings" as UC_BROWSE
+  usecase "Add to Donation Cart" as UC_ADD
+  usecase "Submit Bulk Donation Requests" as UC_SUB
+  usecase "Complete Pickup" as UC_PICKUP
+  usecase "View Donation History" as UC_HIST
+}
+
+CH --> UC_AUTH
+CH --> UC_BROWSE
+CH --> UC_ADD
+CH --> UC_SUB
+CH --> UC_PICKUP
+CH --> UC_HIST
+
+UC_SUB ..> UC_ADD : <<include>>
+UC_PICKUP ..> UC_SUB : <<extend>>
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 4: Activity Diagram - Production Recommendation Generation
+' -----------------------------------------------------------------------------
+@startuml Figure04_Activity_ProductionRecommendation
+skinparam activityShape roundBox
+
+|Cloud Scheduler|
+start
+:Trigger fetchDailyPredictions\n(06:00 Asia/Amman);
+
+|Cloud Function|
+:Load catalog item IDs per business;
+:For each (business, catalog item);
+:Query sales_logs (last 60 days);
+if (Distinct days of history < 2?) then (yes)
+  :Skip item;
+else (no)
+  :Build features\n(day, lags, special days);
+  :Run XGBoost inference;
+  :Compute confidence\n(low / medium / high);
+  :Write ml_predictions/\n{businessId}/items/{itemId};
+endif
+:Prune stale prediction docs;
+
+|Business App|
+:Business opens Predictions tab;
+:Display recommended quantity\nand confidence per item;
+stop
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 5: Activity Diagram - Surplus Handling by Business
+' -----------------------------------------------------------------------------
+@startuml Figure05_Activity_SurplusHandling
+start
+:Business opens Surplus Hub;
+:Choose list for sale or donate;
+:Select product from catalog;
+if (Offer type?) then (Sale)
+  :Apply price from catalog automatically;
+  :Enter produced and sold quantities,\ndiscount, and expiry;
+  if (Product has no photo?) then (yes)
+    :Upload photo;
+  endif
+  :Create discounted sale listing;
+  :Offer visible to customers;
+else (Donation)
+  :Enter produced and sold quantities\nand expiry;
+  if (Product has no photo?) then (yes)
+    :Upload photo;
+  endif
+  :Publish donation offer;
+  :Offer visible to charities;
+endif
+stop
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 6: Activity Diagram - Customer Purchase Flow
+' -----------------------------------------------------------------------------
+@startuml Figure06_Activity_CustomerPurchase
+start
+:Allow location access;
+:Browse nearby businesses\n(sorted by distance);
+:Select a business;
+:View discounted surplus items;
+repeat
+  :Add items to cart;
+repeat while (More items?) is (yes)
+->no;
+:Open checkout;
+:Choose pickup or delivery;
+if (Delivery?) then (yes)
+  :Enter or confirm address;
+  :Apply delivery fee;
+endif
+:Choose payment method\n(cash or card);
+:Confirm and place order;
+:Reserve items in stock;
+:Show order confirmation;
+:Business accepts, prepares,\nand completes order;
+:Record items as sold;
+stop
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 7: Activity Diagram - End-of-Day Period and System Feedback
+' -----------------------------------------------------------------------------
+@startuml Figure07_Activity_EndOfDayFeedback
+|Business (daytime)|
+start
+:Manage surplus listings;
+:Fulfill customer orders and donations;
+
+|Nightly scheduler (23:55)|
+:Trigger end-of-day sales aggregation;
+
+|Backend processing|
+:Group today's listings by business and product;
+:Include completed orders and donation pickups;
+:Calculate demand, surplus, and waste;
+:Save daily sales history;
+
+|Morning scheduler (06:00)|
+:Trigger next-day prediction job;
+
+|Backend processing|
+:Generate production recommendations;
+:Remove outdated recommendations;
+
+|Business (next morning)|
+:Review production recommendations;
+:Plan next production and listings;
+stop
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 8: Sequence Diagram - Daily Production Recommendation
+' -----------------------------------------------------------------------------
+@startuml Figure08_Sequence_DailyRecommendation
+skinparam responseMessageBelowArrow true
+
+participant "Morning Scheduler" as SCH
+participant "Prediction Service" as PS
+database "Cloud Database" as DB
+participant "Machine Learning Model" as ML
+participant "Business App" as APP
+
+SCH -> PS : Trigger at 06:00
+PS -> DB : Load menu catalog items\nper business
+DB --> PS : Current product list
+
+loop For each business and product
+  PS -> DB : Query daily sales history\n(last 60 days)
+  DB --> PS : Sales history records
+
+  alt Insufficient sales history
+    PS -> PS : Skip product
+  else Enough history
+    PS -> PS : Build inputs from history,\ncalendar, and special days
+    PS -> ML : Request demand forecast
+    ML --> PS : Recommended quantity
+    PS -> PS : Assign confidence level
+    PS -> DB : Save recommendation for tomorrow
+  end
+end
+
+PS -> DB : Remove outdated recommendations
+PS --> SCH : Complete
+
+APP -> DB : Load production recommendations
+DB --> APP : Recommended quantity\nand confidence per product
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 9: Sequence Diagram - End-of-Day Surplus Detection / Aggregation
+' -----------------------------------------------------------------------------
+@startuml Figure09_Sequence_EndOfDayAggregation
+participant "Scheduler" as SCH
+participant "aggregateDailySales" as CF
+database "Firestore" as FS
+
+SCH -> CF : 23:55 trigger
+CF -> FS : Query surplus_items\n(today's dateString)
+FS --> CF : Listings with produced/sold qty
+CF -> FS : Query orders / donation_requests\n(completed today)
+FS --> CF : Clearance counts
+loop Each business + catalog item
+  CF -> CF : Compute metrics\n(naturalDemand, trulyWasted, ...)
+  CF -> FS : Upsert sales_logs/{biz}_{item}_{date}
+end
+CF --> SCH : done
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 10: Sequence Diagram - Discounted Item Purchase
+' -----------------------------------------------------------------------------
+@startuml Figure10_Sequence_DiscountedPurchase
+actor Customer
+participant "Customer App" as APP
+participant "Shopping Cart" as CART
+participant "Order Service" as ORD
+participant "Inventory Service" as INV
+database "Cloud Database" as DB
+
+Customer -> APP : Confirm checkout\n(pickup or delivery, payment)
+APP -> CART : Get cart items
+CART --> APP : Selected items and quantities
+
+APP -> ORD : Submit order
+ORD -> DB : Create order record
+DB --> ORD : Order saved
+
+loop For each cart item
+  ORD -> INV : Reserve quantity
+  INV -> DB : Update available stock
+  DB --> INV : Stock updated
+end
+
+ORD --> APP : Order placed successfully
+APP -> CART : Clear cart
+APP --> Customer : Show confirmation
+
+note over DB
+  Business later accepts, prepares,
+  and completes the order;
+  sale is recorded when completed
+end note
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 11: Activity Diagram - Donation of Surplus Items
+' -----------------------------------------------------------------------------
+@startuml Figure11_Activity_DonationSurplus
+|Business|
+start
+:Publish donation offer;
+
+|Charity|
+:Browse available donations;
+repeat
+  :Add item to donation cart;
+repeat while (More items?) is (yes)
+->no;
+:Submit donation request;
+
+|Business|
+if (Accept request?) then (yes)
+  :Accept donation request;
+  :Mark ready for pickup;
+else (no)
+  :Reject donation request;
+  stop
+endif
+
+|Charity|
+:Complete pickup;
+stop
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 12: Sequence Diagram - System Learning and Adaptation
+' -----------------------------------------------------------------------------
+@startuml Figure12_Sequence_SystemLearning
+participant "Business App" as APP
+database "Cloud Database" as DB
+participant "End-of-Day Aggregation" as AGG
+participant "Prediction Service" as PRED
+participant "Retraining Monitor" as RET
+actor Developer as DEV
+
+APP -> DB : Record daily surplus and orders
+
+AGG -> DB : Save daily sales history\n(each night)
+
+PRED -> DB : Read sales history per product
+PRED -> DB : Save next-day recommendations\nwith confidence
+
+APP -> DB : Load recommendations for display
+
+RET -> DB : Weekly check:\ncount sales history per business
+
+alt Enough history (30+ records)
+  RET -> DB : Mark business ready for retraining
+  DEV -> DEV : Retrain model offline
+  DEV -> PRED : Deploy updated model
+end
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 13: State Diagram - Food Item Life Cycle
+' -----------------------------------------------------------------------------
+@startuml Figure13_State_FoodItemLifecycle
+left to right direction
+hide empty description
+
+skinparam state FontSize 12
+skinparam arrowFontSize 10
+
+state Planned
+state Produced
+state Sold
+state Surplus
+state Discounted
+state Donated
+
+[*] --> Planned
+Planned --> Produced : Food is prepared
+Produced --> Sold : Sold in-store
+Produced --> Surplus : Not sold by end of day
+Surplus --> Discounted : Listed at a discount
+Surplus --> Donated : Directly donated
+Discounted --> Sold : Purchased via app
+Sold --> [*]
+Donated --> [*]
+
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 14: Design Class Diagram (report structure; maps to lib/models)
+' MenuItem=BusinessCatalogItem, SurplusListing=SurplusItem, Order=AppOrder,
+' OrderLine=OrderItem, DonationOffer=Donation
+' -----------------------------------------------------------------------------
+@startuml Figure14_ClassDiagram
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam roundcorner 0
+skinparam classBackgroundColor #E8E8E8
+skinparam classBorderColor black
+skinparam classFontColor black
+skinparam classArrowColor black
+skinparam enumBackgroundColor #E8E8E8
+skinparam enumBorderColor black
+skinparam enumFontColor black
+
+enum UserRole {
+  business
+  customer
+  charity
+}
+
+abstract class UserAccount {
+  + identifier: String
+  + name: String
+  + email: String
+  + phone: String
+  + role: UserRole
+}
+
+class Business {
+  + businessName: String
+  + businessType: String
+  + operatingHours: String
+  + address: String
+  + logo: String?
+}
+
+class Customer {
+  + firstName: String
+  + lastName: String
+  + phoneNumber: String
+  + address: String
+}
+
+class Charity {
+  + organizationName: String
+  + registrationNumber: String?
+  + address: String
+}
+
+class MenuItem {
+  + name: String
+  + category: String
+  + price: double
+  + description: String?
+  + image: String?
+  --
+  + fromFirestore(docId: String, data: Map): MenuItem
+  + toFirestore(): Map<String, dynamic>
+}
+
+class SurplusListing {
+  + producedQuantity: int
+  + soldQuantity: int
+  + availableQuantity: int
+  + offerType: String
+  + status: String
+  + discountPercentage: int
+  + expiryDate: DateTime
+  --
+  + fromFirestore(docId: String, data: Map): SurplusListing
+  + get discountedPrice(): double
+}
+
+class ProductionRecommendation {
+  + recommendedQuantity: int
+  + confidenceLevel: String
+  + recommendedForDate: String
+}
+
+class Order {
+  + fulfillmentMethod: String
+  + paymentMethod: String
+  + totalAmount: double
+  + status: String
+  --
+  + fromFirestore(docId: String, data: Map): Order
+  + copyWith(status: String): Order
+}
+
+class OrderLine {
+  + itemName: String
+  + quantity: int
+  + unitPrice: double
+  --
+  + fromMap(map: Map): OrderLine
+}
+
+class DonationOffer {
+  + itemName: String
+  + quantity: int
+  + status: String
+  + pickupDeadline: DateTime
+  --
+  + fromFirestore(docId: String, data: Map): DonationOffer
+  + copyWith(status: String): DonationOffer
+}
+
+UserAccount <|-- Business
+UserAccount <|-- Customer
+UserAccount <|-- Charity
+
+Business "1" *-- "0..*" MenuItem : owns
+Business "1" *-- "0..*" SurplusListing : publishes
+SurplusListing ..> MenuItem : based on
+
+Customer "1" *-- "0..*" Order : places
+Business "1" *-- "0..*" Order : fulfills
+Order "1" *-- "1..*" OrderLine : contains
+
+Business "1" *-- "0..*" DonationOffer : offers
+Charity "1" ..> "0..*" DonationOffer : requests
+Business "1" *-- "0..*" ProductionRecommendation : receives
+
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 15: Components Diagram
+' -----------------------------------------------------------------------------
+@startuml Figure15_Components
+skinparam componentStyle rectangle
+skinparam linetype ortho
+skinparam roundcorner 0
+
+package "Mobile Application" {
+  [User Interface] as UI
+  [State Management] as SM
+  [Application Services] as AS
+  [Data Models] as DM
+  [Navigation] as NAV
+}
+
+package "Cloud Backend" {
+  [Authentication] as AUTH
+  [Cloud Database] as DB
+  [File Storage] as ST
+  [End-of-Day Aggregation] as AGG
+  [Prediction Service] as PRED
+  [Retraining Monitor] as RET
+}
+
+package "Offline Machine Learning" {
+  [Model Training] as TR
+  [Sales Data Export] as EX
+  folder "Prediction Model" as MOD
+}
+
+UI --> SM
+SM --> DM
+SM --> AS
+UI --> NAV
+SM --> AUTH
+SM --> DB
+SM --> ST
+AS --> DB
+
+AGG --> DB
+PRED --> DB
+PRED --> MOD
+RET --> DB
+TR --> MOD
+EX --> DB
+
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 16: Deployment Diagram
+' -----------------------------------------------------------------------------
+@startuml Figure16_Deployment
+skinparam nodeStyle rectangle
+skinparam linetype ortho
+skinparam roundcorner 0
+
+node "Mobile Device" as MOB {
+  artifact "Mobile App Package" as APP
+  component "Application Runtime" as RT
+  APP -- RT
+}
+
+node "Cloud Backend" as GCP {
+  node "Authentication Service" as AUTH
+  node "Cloud Database" as DB
+  node "File Storage" as ST
+  node "Scheduled Job Server" as CF {
+    component "Scheduled Backend Jobs" as SJ
+  }
+}
+
+node "Developer Workstation" as DEV {
+  artifact "Python Environment" as PY
+  component "Model Training" as TR
+  folder "Prediction Model" as MODEL
+}
+
+MOB --> AUTH : secure login
+MOB --> DB : real-time data
+MOB --> ST : image upload
+CF --> DB : read and write
+SJ --> CF : scheduled triggers
+DEV --> DB : export and seed data
+TR --> MODEL
+DEV ..> CF : deploy updated model
+
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 23 (bonus): Database / Firestore schema (for Ch.4)
+' -----------------------------------------------------------------------------
+@startuml Figure23_DatabaseSchema
+skinparam linetype ortho
+skinparam roundcorner 0
+
+entity "Business Profile" as B {
+  * identifier <<PK>>
+  --
+  business name
+  business type
+  address
+  operating hours
+}
+
+entity "Menu Item" as C {
+  * identifier <<PK>>
+  --
+  business reference <<FK>>
+  name
+  category
+  default price
+}
+
+entity "Surplus Listing" as S {
+  * identifier <<PK>>
+  --
+  business reference <<FK>>
+  menu item reference <<FK>>
+  offer type
+  status
+  produced quantity
+  sold quantity
+}
+
+entity "Order" as O {
+  * identifier <<PK>>
+  --
+  customer reference <<FK>>
+  order lines
+  status
+  total amount
+}
+
+entity "Donation Offer" as D {
+  * identifier <<PK>>
+  --
+  business reference <<FK>>
+  charity reference <<FK>>
+  status
+  quantity
+}
+
+entity "Donation Request" as DR {
+  * identifier <<PK>>
+  --
+  donation reference <<FK>>
+  business reference
+  charity reference
+  status
+}
+
+entity "Customer Profile" as CU {
+  * identifier <<PK>>
+  --
+  name
+  address
+}
+
+entity "Charity Profile" as CH {
+  * identifier <<PK>>
+  --
+  organization name
+  registration number
+}
+
+entity "Daily Sales History" as SL {
+  * identifier <<PK>>
+  --
+  business reference
+  product reference
+  date
+  demand
+}
+
+entity "Production Recommendation" as MP {
+  * business reference
+  * product reference
+  --
+  recommended quantity
+  confidence level
+}
+
+B ||--o{ C : owns
+B ||--o{ S : publishes
+C ||--o{ S : linked to
+CU ||--o{ O : places
+B ||--o{ O : fulfills
+B ||--o{ D : offers
+CH ||--o{ D : requests
+D ||--|| DR : tracked by
+B ||--o{ SL : summarized in
+C ||--o{ SL : summarized in
+B ||--o{ MP : receives
+C ||--o{ MP : receives
+
+@enduml
+
+
+' -----------------------------------------------------------------------------
+' Figure 24: Firestore physical database schema (table / crow's-foot style, no fill colors)
+' -----------------------------------------------------------------------------
+@startuml Figure24_FirestorePhysicalSchema
+skinparam linetype ortho
+skinparam roundcorner 0
+skinparam shadowing false
+
+title Wasteless - Firestore Database Schema
+
+entity customers {
+  * id : string <<PK>>
+  --
+  email : string
+  firstName : string
+  lastName : string
+  phoneNumber : string
+  address : object
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity businesses {
+  * id : string <<PK>>
+  --
+  businessName : string
+  businessType : string
+  phoneNumber : string
+  operatingHours : object
+  address : object
+  logoUrl : string
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity charities {
+  * id : string <<PK>>
+  --
+  organizationName : string
+  registrationNumber : string
+  phoneNumber : string
+  address : object
+  logoUrl : string
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity business_catalog_items {
+  * id : string <<PK>>
+  --
+  businessId : string <<FK>>
+  name : string
+  category : string
+  description : string
+  defaultPrice : number
+  imageUrl : string
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity surplus_items {
+  * id : string <<PK>>
+  --
+  businessId : string <<FK>>
+  catalogItemId : string <<FK>>
+  name : string
+  producedQuantity : int
+  soldQuantity : int
+  quantityAvailable : int
+  originalPrice : number
+  discountPercentage : int
+  listingType : string
+  status : string
+  expiryDate : timestamp
+  dateString : string
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity orders {
+  * id : string <<PK>>
+  --
+  customerId : string <<FK>>
+  businessId : string <<FK>>
+  items : list
+  fulfillmentMethod : string
+  paymentMethod : string
+  subtotal : number
+  total : number
+  status : string
+  dateString : string
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity donations {
+  * id : string <<PK>>
+  --
+  surplusItemId : string <<FK>>
+  businessId : string <<FK>>
+  charityId : string <<FK>>
+  itemName : string
+  quantity : int
+  donationType : string
+  status : string
+  pickupDeadline : timestamp
+  dateString : string
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity donation_requests {
+  * id : string <<PK>>
+  --
+  donationId : string <<FK>>
+  businessId : string <<FK>>
+  charityId : string <<FK>>
+  surplusItemId : string <<FK>>
+  quantity : int
+  status : string
+  dateString : string
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity sales_logs {
+  * id : string <<PK>>
+  --
+  businessId : string <<FK>>
+  itemId : string
+  catalogItemId : string <<FK>>
+  date : string
+  naturalDemand : int
+  producedQuantity : int
+  trulyWasted : int
+  clearedViaApp : int
+  clearedViaDonation : int
+  isSpecialDay : bool
+  created_at : timestamp
+  updated_at : timestamp
+}
+
+entity ml_predictions_items {
+  * id : string <<PK>>
+  --
+  businessId : string <<FK>>
+  itemId : string
+  itemName : string
+  recommendedQuantity : int
+  confidence : number
+  predictedFor : string
+  generated_at : timestamp
+}
+
+note as N1
+  ml_predictions_items maps to
+  ml_predictions / businessId / items / itemId
+end note
+
+customers ||--o{ orders
+businesses ||--o{ orders
+businesses ||--o{ business_catalog_items
+businesses ||--o{ surplus_items
+business_catalog_items ||--o{ surplus_items
+businesses ||--o{ donations
+charities ||--o{ donations
+surplus_items ||--o{ donations
+donations ||--|| donation_requests
+businesses ||--o{ sales_logs
+business_catalog_items ||--o{ sales_logs
+businesses ||--o{ ml_predictions_items
+
+@enduml
